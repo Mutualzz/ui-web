@@ -28,7 +28,9 @@ export const resolveButtonGroupStyles = (
     const solidBorder = separatorColor
         ? formatColor(resolvedColor)
         : formatColor(resolvedColor, {
-              darken: 50,
+              darken: 30,
+              alpha: 40,
+              format: "hexa",
           });
 
     const plainBorder = separatorColor
