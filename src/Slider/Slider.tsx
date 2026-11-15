@@ -42,8 +42,9 @@ import type {
 
 const SliderRoot = styled("div")<{
     orientation: Responsive<SliderOrientation>;
+    size: Responsive<Size | SizeValue | number>;
     disabled?: boolean;
-}>(({ theme, orientation, disabled }) => ({
+}>(({ theme, orientation, size, disabled }) => ({
     position: "relative",
     display: "inline-block",
     boxSizing: "border-box",
@@ -55,17 +56,25 @@ const SliderRoot = styled("div")<{
     userSelect: "none",
     ...resolveResponsiveMerge(
         theme,
-        { orientation },
-        ({ orientation: ori }) => ({
-            ...(ori === "horizontal"
-                ? {
-                      width: "100%",
-                  }
-                : {
-                      height: "100%",
-                  }),
-            flexDirection: orientation === "vertical" ? "column" : "row",
-        }),
+        { orientation, size },
+        ({ orientation: ori, size: s }) => {
+            const thumbInset =
+                Number(resolveSliderThumbSize(theme, s).width) / 2;
+            return {
+                ...(ori === "horizontal"
+                    ? {
+                          width: "100%",
+                          paddingLeft: thumbInset,
+                          paddingRight: thumbInset,
+                      }
+                    : {
+                          height: "100%",
+                          paddingTop: thumbInset,
+                          paddingBottom: thumbInset,
+                      }),
+                flexDirection: orientation === "vertical" ? "column" : "row",
+            };
+        },
     ),
 }));
 
@@ -415,6 +424,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         ref,
     ) => {
         const internalRef = useRef<HTMLDivElement>(null);
+        const trackRef = useRef<HTMLDivElement>(null);
         useImperativeHandle(ref, () => internalRef.current as HTMLDivElement);
 
         const isRange = Array.isArray(value ?? defaultValue);
@@ -525,8 +535,9 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
         const getPositionValue = useCallback(
             (clientX: number, clientY: number) => {
-                if (!internalRef.current) return null;
-                const rect = internalRef.current.getBoundingClientRect();
+                const measured = trackRef.current ?? internalRef.current;
+                if (!measured) return null;
+                const rect = measured.getBoundingClientRect();
                 const pos =
                     orientation === "horizontal"
                         ? clientX - rect.left
@@ -677,9 +688,14 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                 ref={internalRef}
                 disabled={disabled}
                 orientation={orientation}
+                size={size}
                 onPointerDown={handleTrackPointerDown}
             >
-                <TrackContainer orientation={orientation} size={size}>
+                <TrackContainer
+                    ref={trackRef}
+                    orientation={orientation}
+                    size={size}
+                >
                     {isRange ? (
                         <>
                             <TrackSegmentFilled
