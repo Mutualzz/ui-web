@@ -34,6 +34,10 @@ const InputBase = styled("input")<InputBaseProps>(
         verticalAlign: "middle",
         flexGrow: 1,
 
+        "&::placeholder": {
+            color: "currentColor",
+            opacity: 0.6,
+        },
         "&::-webkit-inner-spin-button, &::-webkit-outer-spin-button": {
             WebkitAppearance: "none",
             margin: 0,

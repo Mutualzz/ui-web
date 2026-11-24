@@ -81,5 +81,5 @@ export const enforceMinGap = (
     const min = left ? left.position + MIN_STOP_GAP_PERCENT : 0;
     const max = right ? right.position - MIN_STOP_GAP_PERCENT : 100;
 
-    return clamp(desiredPos, min, max);
+    return clamp(clamp(desiredPos, min, max), 0, 100);
 };

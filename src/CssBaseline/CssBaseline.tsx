@@ -4,8 +4,10 @@ import {
     resolveWallpaperDimOverlay,
     resolveWallpaperImageFilter,
     resolveWallpaperScrim,
+    resolveWallpaperSettings,
 } from "@mutualzz/ui-core";
 import { useTheme } from "../useTheme";
+import { WallpaperMedia } from "../WallpaperMedia/WallpaperMedia";
 
 interface CssBaselineProps {
     adaptiveScrollbar?: boolean;
@@ -15,6 +17,9 @@ export const CssBaseline = ({ adaptiveScrollbar }: CssBaselineProps) => {
     const { theme } = useTheme();
     const backgroundImageUrl = theme.backgroundImageUrl;
     const dim = backgroundImageUrl ? resolveWallpaperDimOverlay(theme) : null;
+    const wallpaperBlur = backgroundImageUrl
+        ? resolveWallpaperSettings(theme).blur
+        : 0;
     const scrim = backgroundImageUrl ? resolveWallpaperScrim(theme) : null;
     const imageFilter = backgroundImageUrl
         ? resolveWallpaperImageFilter(theme)
@@ -77,30 +82,6 @@ export const CssBaseline = ({ adaptiveScrollbar }: CssBaselineProps) => {
         },
     };
 
-    if (backgroundImageUrl && dim && scrim && imageFilter) {
-        styles["body::before"] = {
-            content: '""',
-            position: "fixed",
-            inset: 0,
-            zIndex: -2,
-            pointerEvents: "none",
-            backgroundImage: `url(${backgroundImageUrl})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
-            backgroundAttachment: "fixed",
-            filter: imageFilter,
-        };
-        styles["body::after"] = {
-            content: '""',
-            position: "fixed",
-            inset: 0,
-            zIndex: -1,
-            pointerEvents: "none",
-            backgroundImage: `linear-gradient(${dim}, ${dim}), linear-gradient(${scrim}, ${scrim})`,
-        };
-    }
-
     if (adaptiveScrollbar) {
         styles["@supports not selector(::-webkit-scrollbar)"] = {
             "*": {
@@ -130,5 +111,43 @@ export const CssBaseline = ({ adaptiveScrollbar }: CssBaselineProps) => {
         };
     }
 
-    return <Global styles={styles} />;
+    const blurMargin = wallpaperBlur * 2;
+
+    return (
+        <>
+            <Global styles={styles} />
+            {backgroundImageUrl && dim && scrim && imageFilter && (
+                <>
+                    <WallpaperMedia
+                        imageUrl={backgroundImageUrl}
+                        videoUrl={theme.backgroundVideoUrl}
+                        style={{
+                            position: "fixed",
+                            top: -blurMargin,
+                            left: -blurMargin,
+                            width: `calc(100vw + ${blurMargin * 2}px)`,
+                            height: `calc(100vh + ${blurMargin * 2}px)`,
+                            maxWidth: "none",
+                            objectFit: "cover",
+                            objectPosition: "center",
+                            zIndex: -2,
+                            pointerEvents: "none",
+                            userSelect: "none",
+                            filter: imageFilter,
+                        }}
+                    />
+                    <div
+                        aria-hidden
+                        style={{
+                            position: "fixed",
+                            inset: 0,
+                            zIndex: -1,
+                            pointerEvents: "none",
+                            backgroundImage: `linear-gradient(${dim}, ${dim}), linear-gradient(${scrim}, ${scrim})`,
+                        }}
+                    />
+                </>
+            )}
+        </>
+    );
 };

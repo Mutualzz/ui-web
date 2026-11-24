@@ -119,5 +119,7 @@ export * from "./Typography/Typography";
 export type * from "./Typography/Typography.types";
 
 export * from "./ThemeProvider";
+export * from "./ScopedThemeProvider";
+export * from "./WallpaperMedia/WallpaperMedia";
 export * from "./UiLabels/UiLabels";
 export * from "./useTheme";

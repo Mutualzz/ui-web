@@ -8,6 +8,7 @@ import {
     resolveTypographyColor,
     resolveWallpaperSurfaceStyles,
     isWallpaperSurfaceRole,
+    isValidGradient,
     type Color,
     type ColorLike,
     type PaperVariant,
@@ -55,11 +56,15 @@ export const resolvePaperStyles = (
     const applySurface = (base: Record<string, unknown>) =>
         surface ? { ...base, ...surface } : base;
 
+    const raisedEdge = isValidGradient(elevatedColor)
+        ? "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.06), "
+        : "";
+
     const elevationStyles = surface
         ? surface
         : {
               ...elevatedBackgroundStyles,
-              boxShadow: `0 ${2 + elevation}px ${8 + elevation * 2}px rgba(0,0,0,${0.1 + elevation * 0.05})`,
+              boxShadow: `${raisedEdge}0 ${2 + elevation}px ${8 + elevation * 2}px rgba(0,0,0,${0.1 + elevation * 0.05})`,
           };
 
     const panelBackground =

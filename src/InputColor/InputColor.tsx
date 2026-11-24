@@ -45,8 +45,8 @@ import {
 import type { InputColorProps } from "./InputColor.types";
 
 const baseIconSize = {
-    sm: 8,
-    md: 12,
+    sm: 12,
+    md: 14,
     lg: 16,
 };
 
@@ -77,6 +77,7 @@ const RandomIcon = ({ size, variant }: RandomIconProps) => {
             height={resolvedSize}
             width={resolvedSize}
             viewBox={`0 0 512 512`}
+            style={{ width: resolvedSize, height: resolvedSize }}
             css={{ display: "block" }}
         >
             <g strokeWidth="0"></g>
@@ -452,10 +453,11 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
                         (showRandom && (
                             <IconButton
                                 color={isInvalid ? "danger" : colorToShow}
-                                variant={variant}
+                                variant="plain"
+                                size={size}
                                 onClick={handleRandomColor}
                                 css={{
-                                    padding: 4,
+                                    padding: 2,
                                 }}
                             >
                                 <RandomIcon

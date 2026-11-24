@@ -25,7 +25,7 @@ import {
     useState,
 } from "react";
 
-import { MdClose } from "react-icons/md";
+import { PiPlusBold, PiXBold } from "react-icons/pi";
 import { Slider } from "../Slider/Slider";
 import { Typography } from "../Typography/Typography";
 import { Box } from "../Box/Box";
@@ -44,9 +44,9 @@ import {
     sortStops,
     sortStopsStable,
 } from "./ColorPicker.helpers";
-import { FaPlus } from "react-icons/fa";
 
 const DRAG_THRESHOLD_PX = 3;
+const ECHO_WINDOW_MS = 500;
 
 const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
     (
@@ -104,6 +104,46 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
             stopId: string;
         } | null>(null);
 
+        const pendingEmitFrame = useRef<number | null>(null);
+        const pendingEmit = useRef<(() => void) | null>(null);
+        const recentEmits = useRef<{ hexa: string; emittedAt: number }[]>([]);
+
+        const rememberEmit = (hexa: string) => {
+            const now = performance.now();
+            recentEmits.current = [
+                ...recentEmits.current.filter(
+                    (emit) => now - emit.emittedAt < ECHO_WINDOW_MS,
+                ),
+                { hexa, emittedAt: now },
+            ];
+        };
+
+        const isOwnEcho = (hexa: string) => {
+            const now = performance.now();
+            return recentEmits.current.some(
+                (emit) =>
+                    emit.hexa === hexa && now - emit.emittedAt < ECHO_WINDOW_MS,
+            );
+        };
+
+        const flushPendingEmit = () => {
+            if (pendingEmitFrame.current !== null) {
+                cancelAnimationFrame(pendingEmitFrame.current);
+                pendingEmitFrame.current = null;
+            }
+            const emit = pendingEmit.current;
+            pendingEmit.current = null;
+            emit?.();
+        };
+
+        const scheduleEmit = (emit: () => void) => {
+            pendingEmit.current = emit;
+            if (pendingEmitFrame.current !== null) return;
+            pendingEmitFrame.current = requestAnimationFrame(flushPendingEmit);
+        };
+
+        useEffect(() => flushPendingEmit, []);
+
         const emitSingleOrGradient = (
             nextStops: GradientStop[],
             stopIndex = currentStop,
@@ -121,7 +161,9 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 
             const stop = nextStops[stopIndex] ?? nextStops[0];
             if (!stop) return;
-            onChange?.(handleColor(stop), stopIndex);
+            const result = handleColor(stop);
+            rememberEmit(result.hexa);
+            onChange?.(result, stopIndex);
         };
 
         const changeStopById = (id: string) => {
@@ -183,7 +225,7 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
                     s.id === activeId ? { ...s, position: nextPos } : s,
                 );
 
-                emitSingleOrGradient(next);
+                scheduleEmit(() => emitSingleOrGradient(next));
                 return next;
             });
         };
@@ -191,6 +233,8 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
         const endDrag = (e: PointerEvent) => {
             if (!barRef.current) return;
             if (activePointerId.current !== e.pointerId) return;
+
+            flushPendingEmit();
 
             try {
                 barRef.current.releasePointerCapture(e.pointerId);
@@ -219,6 +263,23 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 
         useEffect(() => {
             if (lastSyncedColor.current === color) return;
+
+            const currentStopColor = stops[currentStop];
+            const isSingleColor =
+                !!color &&
+                !Array.isArray(color) &&
+                !(typeof color === "string" && isValidGradient(color));
+            const incomingHexa = isSingleColor ? handleColor(color).hexa : null;
+            const isSameSingleColor =
+                incomingHexa !== null &&
+                !!currentStopColor &&
+                (incomingHexa === handleColor(currentStopColor).hexa ||
+                    isOwnEcho(incomingHexa));
+
+            if (isSameSingleColor) {
+                lastSyncedColor.current = color;
+                return;
+            }
 
             const parsed = createPickerGradientStops(
                 color,
@@ -283,7 +344,7 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
             setStops((prev) => {
                 const next = [...prev];
                 next[currentStop] = { ...next[currentStop], ...value };
-                emitSingleOrGradient(next);
+                scheduleEmit(() => emitSingleOrGradient(next));
                 return next;
             });
         };
@@ -355,6 +416,12 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
                 ? gradientStopsToLinearGradient(rotation, stops)
                 : hsvaToHex(hsva);
 
+        const orderedStops = sortStops(stops);
+        const edgeColors =
+            orderedStops.length > 1
+                ? `linear-gradient(90deg, ${handleColor(orderedStops[0]).hex} 50%, ${handleColor(orderedStops[orderedStops.length - 1]).hex} 50%)`
+                : previewColor;
+
         const getBorderColor = (stop: HsvaColor) =>
             createColor(handleColor(stop).hex).isLight()
                 ? theme.colors.common.black
@@ -372,100 +439,121 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
             >
                 {allowGradient && (
                     <Box
-                        ref={barRef}
                         width="100%"
                         height="2rem"
                         borderRadius={10}
+                        mt={stops.length > 1 ? 7 : 0}
                         onPointerMove={handlePointerMove}
                         onPointerUp={endDrag}
                         onPointerCancel={endDrag}
                         css={{
-                            background: previewColor,
+                            background: edgeColors,
                             position: "relative",
                             touchAction: "none",
                         }}
                     >
-                        {stops.length > 1 &&
-                            stops.map((stop, i) => {
-                                const { position, ...hsvaOnly } = stop;
-                                return (
-                                    <Box
-                                        key={stop.id}
-                                        width={24}
-                                        tabIndex={0}
-                                        role="button"
-                                        css={{
-                                            position: "absolute",
-                                            left: `${stop.position}%`,
-                                            top: "50%",
-                                            transform: "translate(-50%, -50%)",
-                                            background: hsvaToHex(hsvaOnly),
-                                            cursor:
-                                                draggingId === stop.id
-                                                    ? "grabbing"
-                                                    : "grab",
-                                            zIndex: currentStop === i ? 2 : 1,
-                                            ...(currentStop === i && {
-                                                "&::after": {
-                                                    content: '""',
-                                                    position: "absolute",
-                                                    display: "block",
-                                                    bottom: -5,
-                                                    left: "50%",
-                                                    transform:
-                                                        "translateX(-50%)",
-                                                    width: 0,
-                                                    height: 0,
-                                                    borderLeft:
-                                                        "4px solid transparent",
-                                                    borderRight:
-                                                        "4px solid transparent",
-                                                    borderTop: `4px solid ${getBorderColor(hsvaOnly)}`,
-                                                    pointerEvents: "none",
-                                                    zIndex: 1,
-                                                },
-                                            }),
-                                        }}
-                                        borderRadius={5}
-                                        border={`1px solid ${getBorderColor(hsvaOnly)}`}
-                                        height={24}
-                                        onPointerDown={(e) =>
-                                            handlePointerDown(e, stop.id)
-                                        }
-                                        onDragStart={(e) => e.preventDefault()}
-                                        onMouseEnter={() => setHoveredIndex(i)}
-                                        onMouseLeave={() =>
-                                            setHoveredIndex(null)
-                                        }
-                                    >
-                                        {(hoveredIndex === i ||
-                                            currentStop === i) && (
-                                            <Paper
-                                                position="absolute"
-                                                top="-2.5rem"
-                                                left="50%"
-                                                padding="0.25rem 0.5rem"
-                                                borderRadius={4}
-                                                css={{
-                                                    whiteSpace: "nowrap",
-                                                    pointerEvents: "none",
-                                                    transform:
-                                                        "translateX(-50%)",
-                                                }}
-                                            >
-                                                <Typography level="body-sm">
-                                                    {Math.round(stop.position)}%
-                                                </Typography>
-                                            </Paper>
-                                        )}
-                                    </Box>
-                                );
-                            })}
+                        <Box
+                            ref={barRef}
+                            css={{
+                                background: previewColor,
+                                position: "absolute",
+                                top: 0,
+                                bottom: 0,
+                                left: 12,
+                                right: 12,
+                            }}
+                        >
+                            {stops.length > 1 &&
+                                stops.map((stop, i) => {
+                                    const { position, ...hsvaOnly } = stop;
+                                    return (
+                                        <Box
+                                            key={stop.id}
+                                            width={24}
+                                            tabIndex={0}
+                                            role="button"
+                                            css={{
+                                                position: "absolute",
+                                                left: `${stop.position}%`,
+                                                top: "50%",
+                                                transform:
+                                                    "translate(-50%, -50%)",
+                                                background: hsvaToHex(hsvaOnly),
+                                                cursor:
+                                                    draggingId === stop.id
+                                                        ? "grabbing"
+                                                        : "grab",
+                                                zIndex:
+                                                    currentStop === i ? 2 : 1,
+                                                ...(currentStop === i && {
+                                                    "&::after": {
+                                                        content: '""',
+                                                        position: "absolute",
+                                                        display: "block",
+                                                        bottom: -5,
+                                                        left: "50%",
+                                                        transform:
+                                                            "translateX(-50%)",
+                                                        width: 0,
+                                                        height: 0,
+                                                        borderLeft:
+                                                            "4px solid transparent",
+                                                        borderRight:
+                                                            "4px solid transparent",
+                                                        borderTop: `4px solid ${getBorderColor(hsvaOnly)}`,
+                                                        pointerEvents: "none",
+                                                        zIndex: 1,
+                                                    },
+                                                }),
+                                            }}
+                                            borderRadius={5}
+                                            border={`1px solid ${getBorderColor(hsvaOnly)}`}
+                                            height={24}
+                                            onPointerDown={(e) =>
+                                                handlePointerDown(e, stop.id)
+                                            }
+                                            onDragStart={(e) =>
+                                                e.preventDefault()
+                                            }
+                                            onMouseEnter={() =>
+                                                setHoveredIndex(i)
+                                            }
+                                            onMouseLeave={() =>
+                                                setHoveredIndex(null)
+                                            }
+                                        >
+                                            {(hoveredIndex === i ||
+                                                currentStop === i) && (
+                                                <Paper
+                                                    position="absolute"
+                                                    top="-2rem"
+                                                    left="50%"
+                                                    padding="0.25rem 0.5rem"
+                                                    borderRadius={4}
+                                                    css={{
+                                                        whiteSpace: "nowrap",
+                                                        pointerEvents: "none",
+                                                        transform:
+                                                            "translateX(-50%)",
+                                                    }}
+                                                >
+                                                    <Typography level="body-sm">
+                                                        {Math.round(
+                                                            stop.position,
+                                                        )}
+                                                        %
+                                                    </Typography>
+                                                </Paper>
+                                            )}
+                                        </Box>
+                                    );
+                                })}
+                        </Box>
                     </Box>
                 )}
                 <Saturation
                     hsva={hsva}
-                    radius="8px 8px 0 0"
+                    radius="8px"
                     pointer={({ left, top }) => (
                         <Pointer css={{ left, top }} color={hsvaToHex(hsva)} />
                     )}
@@ -486,7 +574,7 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
                         css={{
                             flex: 1,
                         }}
-                        radius={!allowAlpha ? "0 0 8px 8px" : 0}
+                        radius="8px"
                         onChange={(newHue) =>
                             handleChange({ ...hsva, ...newHue })
                         }
@@ -502,36 +590,38 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
                             />
                         )}
                     />
-                    {allowGradient && stops.length > 1 && (
-                        <IconButton
-                            size="lg"
-                            variant="plain"
-                            color="danger"
-                            onClick={() => removeStop()}
-                            css={{
-                                padding: 0,
-                            }}
-                        >
-                            <MdClose />
-                        </IconButton>
-                    )}
                 </Stack>
                 {allowGradient && (
-                    <Button
-                        color="primary"
-                        disabled={stops.length === 5}
-                        onClick={() => addStop()}
-                        startDecorator={<FaPlus />}
-                        size="lg"
-                    >
-                        Add Color
-                    </Button>
+                    <Stack direction="row" alignItems="center" spacing={1.5}>
+                        <Button
+                            color="primary"
+                            variant="soft"
+                            size="sm"
+                            expand
+                            disabled={stops.length === 5}
+                            onClick={() => addStop()}
+                            startDecorator={<PiPlusBold />}
+                        >
+                            Add Color
+                        </Button>
+                        {stops.length > 1 && (
+                            <IconButton
+                                size="sm"
+                                variant="soft"
+                                color="danger"
+                                aria-label="Remove color"
+                                onClick={() => removeStop()}
+                            >
+                                <PiXBold />
+                            </IconButton>
+                        )}
+                    </Stack>
                 )}
                 {allowAlpha && (
                     <Alpha
                         hsva={hsva}
                         height={24}
-                        radius="0 0 8px 8px"
+                        radius="8px"
                         pointer={({ left }) => (
                             <Pointer
                                 css={{
