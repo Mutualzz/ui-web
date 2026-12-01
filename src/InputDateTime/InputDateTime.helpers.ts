@@ -65,9 +65,10 @@ export const parseDisplayValue = (
     if (hourCycle === "h12" && hours <= 12) {
         const pmLabel =
             sampleParts.find((part) => part.type === "dayPeriod")?.value ?? "";
-        const isPm =
+        const hasPmLabel =
             pmLabel !== "" &&
             text.toLocaleLowerCase().includes(pmLabel.toLocaleLowerCase());
+        const isPm = hasPmLabel || /p\.?\s?m/i.test(text);
         hours = (hours % 12) + (isPm ? 12 : 0);
     }
 

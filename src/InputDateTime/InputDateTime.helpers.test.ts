@@ -60,6 +60,8 @@ describe("parseDisplayValue", () => {
         ["12/25/2026 12:00 pm", "datetime-local", "en-US", "2026-12-25T12:00"],
         ["25.12.2026 15:30", "datetime-local", "de", "2026-12-25T15:30"],
         ["2026. 12. 25. PM 3:30", "datetime-local", "ko", "2026-12-25T15:30"],
+        ["2026. 12. 25. 오후 3:30", "datetime-local", "ko", "2026-12-25T15:30"],
+        ["2026. 12. 25. 오전 3:30", "datetime-local", "ko", "2026-12-25T03:30"],
         ["25/12/2026 3:30 م", "datetime-local", "ar-EG", "2026-12-25T15:30"],
         ["21:05", "time", "de", "21:05"],
     ] as const)("reads %j (%s, %s) as %s", (text, type, locale, expected) => {
