@@ -20,6 +20,8 @@ export interface PopoverProps extends Omit<PaperProps, "content"> {
     closeOnClickOutside?: boolean;
     closeOnInteract?: boolean;
 
+    autoFocus?: boolean;
+
     placement?: PopoverPlacement;
     align?: PopoverAlign;
 

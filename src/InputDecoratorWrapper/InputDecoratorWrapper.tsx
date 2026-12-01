@@ -15,6 +15,8 @@ const InputDecoratorWrapper = styled("span")<{
     alignSelf: "center",
     justifyContent: "center",
 
+    marginTop: 1,
+
     marginRight: position === "start" ? 0 : spacing,
     marginLeft: position === "end" ? 0 : spacing,
 }));

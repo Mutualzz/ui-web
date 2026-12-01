@@ -84,7 +84,7 @@ export interface InputRootProps extends InputBaseProps {
      * @default "text"
      * @example "date", "datetime-local", "color", "email", "month", "number", "password", "search", "tel", "text", "time", "url", "week".
      */
-    type?: InputType;
+    type?: Exclude<InputType, "date" | "datetime-local" | "time">;
 
     /**
      * The input mode for the input element.

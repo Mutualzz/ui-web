@@ -64,13 +64,15 @@ const IconButtonWrapper = styled("button")<IconButtonProps>(
 
 IconButtonWrapper.displayName = "IconButtonWrapper";
 
-const IconButtonContent = styled("span")<IconButtonProps>(
+const IconButtonContent = styled("span")<
+    IconButtonProps & { isLoading: boolean }
+>(
     ({
         theme,
         color = "primary",
         variant = "plain",
         size = "md",
-        loading,
+        isLoading,
     }) => ({
         display: "flex",
         alignItems: "center",
@@ -79,7 +81,7 @@ const IconButtonContent = styled("span")<IconButtonProps>(
         flexShrink: 0,
         width: "auto",
         height: "100%",
-        opacity: loading ? 0 : 1,
+        opacity: isLoading ? 0 : 1,
         boxSizing: "border-box",
         "& svg": {
             width: "1em",
@@ -154,7 +156,6 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
                 disabled={loading || disabled}
                 aria-busy={loading || undefined}
                 padding={padding}
-                loading={loading}
                 shape={shape}
             >
                 {loading && (
@@ -178,7 +179,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
                     color={color}
                     variant={variant}
                     size={size}
-                    loading={Boolean(loading)}
+                    isLoading={Boolean(loading)}
                 >
                     {children}
                 </IconButtonContent>

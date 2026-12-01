@@ -114,7 +114,7 @@ const ButtonWrapper = styled("button")<ButtonProps>(
 
 ButtonWrapper.displayName = "ButtonWrapper";
 
-const ButtonContent = styled("span")<ButtonProps>(
+const ButtonContent = styled("span")<ButtonProps & { isLoading: boolean }>(
     ({
         theme,
         color = "primary",
@@ -123,14 +123,14 @@ const ButtonContent = styled("span")<ButtonProps>(
         horizontalAlign = "center",
         verticalAlign = "center",
         textColor,
-        loading,
+        isLoading,
     }) => ({
         flex: "1 1 0%",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         minWidth: 0,
-        opacity: loading ? 0 : 1,
+        opacity: isLoading ? 0 : 1,
         boxSizing: "border-box",
         ...resolveResponsiveMerge(
             theme,
@@ -283,7 +283,6 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                         ? selected
                         : props["aria-pressed"]
                 }
-                loading={loading}
                 onClick={handleClick}
                 padding={padding}
                 selected={selected}
@@ -318,7 +317,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                     color={color}
                     variant={variant}
                     size={size}
-                    loading={Boolean(loading)}
+                    isLoading={Boolean(loading)}
                     horizontalAlign={horizontalAlign}
                     verticalAlign={verticalAlign}
                     textColor={textColor}

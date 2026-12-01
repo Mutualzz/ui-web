@@ -133,6 +133,7 @@ const Popover = forwardRef<HTMLDivElement, PopoverProps>(
             disablePortal = false,
             closeOnClickOutside = true,
             closeOnInteract = false,
+            autoFocus = true,
             placement: placementProp,
             align = "center",
             elevation = 0,
@@ -252,18 +253,23 @@ const Popover = forwardRef<HTMLDivElement, PopoverProps>(
             else setVisible(false);
         };
 
-        useOnClickOutside([triggerRef, contentRef], () => {
+        const insidePointerEventRef = useRef<Event | null>(null);
+
+        useOnClickOutside([triggerRef, contentRef], (event) => {
+            if (event === insidePointerEventRef.current) return;
             if (!closeOnClickOutside) return;
             closePopover();
         });
 
         useEffect(() => {
             const contentNode = contentRef.current;
-            if (!isOpen || !measured || !contentNode) return;
+            if (!autoFocus || !isOpen || !measured || !contentNode) return;
             if (!contentNode.contains(document.activeElement)) {
-                contentNode.focus();
+                const autoFocusTarget =
+                    contentNode.querySelector<HTMLElement>("[data-autofocus]");
+                (autoFocusTarget ?? contentNode).focus();
             }
-        }, [isOpen, measured]);
+        }, [autoFocus, isOpen, measured]);
 
         const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
             if (event.key !== "Escape" || !isOpen) return;
@@ -304,6 +310,9 @@ const Popover = forwardRef<HTMLDivElement, PopoverProps>(
                 left={position.left}
                 placement={placement}
                 onClick={handleContentClick}
+                onMouseDownCapture={(event) => {
+                    insidePointerEventRef.current = event.nativeEvent;
+                }}
                 css={{
                     visibility: measured ? "visible" : "hidden",
                     outline: "none",
