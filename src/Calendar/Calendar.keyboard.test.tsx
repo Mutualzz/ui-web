@@ -17,6 +17,34 @@ const renderNovember = (props: Partial<CalendarProps> = {}) =>
         <Calendar value={new Date(2026, 10, 15)} locale="en-US" {...props} />,
     );
 
+const FIXED_TODAY = new Date(2030, 5, 15);
+
+beforeEach(() => {
+    jest.useFakeTimers({
+        now: FIXED_TODAY,
+        doNotFake: [
+            "hrtime",
+            "nextTick",
+            "performance",
+            "queueMicrotask",
+            "requestAnimationFrame",
+            "cancelAnimationFrame",
+            "requestIdleCallback",
+            "cancelIdleCallback",
+            "setImmediate",
+            "clearImmediate",
+            "setInterval",
+            "clearInterval",
+            "setTimeout",
+            "clearTimeout",
+        ],
+    });
+});
+
+afterEach(() => {
+    jest.useRealTimers();
+});
+
 describe("Calendar keyboard", () => {
     it("has exactly one tabbable day, the selected one", () => {
         renderNovember();

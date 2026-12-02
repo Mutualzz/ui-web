@@ -30,6 +30,34 @@ const openYearView = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole("button", { name: "2026" }));
 };
 
+const FIXED_TODAY = new Date(2030, 5, 15);
+
+beforeEach(() => {
+    jest.useFakeTimers({
+        now: FIXED_TODAY,
+        doNotFake: [
+            "hrtime",
+            "nextTick",
+            "performance",
+            "queueMicrotask",
+            "requestAnimationFrame",
+            "cancelAnimationFrame",
+            "requestIdleCallback",
+            "cancelIdleCallback",
+            "setImmediate",
+            "clearImmediate",
+            "setInterval",
+            "clearInterval",
+            "setTimeout",
+            "clearTimeout",
+        ],
+    });
+});
+
+afterEach(() => {
+    jest.useRealTimers();
+});
+
 describe("view helpers", () => {
     it.each([
         [2026, 2016],
