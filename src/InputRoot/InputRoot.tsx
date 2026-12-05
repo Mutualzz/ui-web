@@ -3,10 +3,11 @@ import {
     resolveShapeValue,
     styled,
 } from "@mutualzz/ui-core";
+import { type ComponentProps, forwardRef, type MouseEvent } from "react";
 import { resolveInputRootStyles } from "./InputRoot.helpers";
 import type { InputRootProps } from "./InputRoot.types";
 
-const InputRoot = styled("div")<InputRootProps>(
+const InputRootStyled = styled("div")<InputRootProps>(
     ({
         theme,
         color = "neutral",
@@ -44,6 +45,23 @@ const InputRoot = styled("div")<InputRootProps>(
         transition: "all 0.3s ease",
     }),
 );
+
+InputRootStyled.displayName = "InputRootStyled";
+
+const focusFieldOnRootPress = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.target !== event.currentTarget) return;
+    const field = event.currentTarget.querySelector("input");
+    if (!field || field.disabled) return;
+    event.preventDefault();
+    field.focus();
+};
+
+const InputRoot = forwardRef<
+    HTMLDivElement,
+    ComponentProps<typeof InputRootStyled>
+>((props, ref) => (
+    <InputRootStyled ref={ref} {...props} onMouseDown={focusFieldOnRootPress} />
+));
 
 InputRoot.displayName = "InputRoot";
 

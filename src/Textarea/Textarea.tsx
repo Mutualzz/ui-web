@@ -155,6 +155,18 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
                 size={size}
                 disabled={disabled}
                 shape={shape}
+                onMouseDown={(event) => {
+                    const textareaNode = internalRef.current;
+                    if (
+                        event.button !== 0 ||
+                        event.target !== event.currentTarget ||
+                        !textareaNode ||
+                        textareaNode.disabled
+                    )
+                        return;
+                    event.preventDefault();
+                    textareaNode.focus();
+                }}
             >
                 <TextareaInput
                     {...props}
