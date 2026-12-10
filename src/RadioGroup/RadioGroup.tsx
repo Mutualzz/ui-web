@@ -19,10 +19,11 @@ const RadioGroupWrapper = styled("div")<{
     orientation?: Responsive<Orientation>;
     spacing?: Responsive<Size | SizeValue | number>;
     disabled?: boolean;
-}>(({ theme, orientation, spacing = "0.5rem", disabled }) => ({
+}>(({ theme, orientation, spacing, disabled }) => ({
     display: "inline-flex",
     flexWrap: "wrap",
     alignItems: "stretch",
+    ...(spacing === undefined && { gap: theme.spacing(2) }),
     ...(disabled && {
         pointerEvents: "none",
         opacity: 0.5,
@@ -32,7 +33,8 @@ const RadioGroupWrapper = styled("div")<{
         theme,
         { orientation, spacing },
         ({ orientation: ori, spacing: sp }) => {
-            const resolvedSpacing = resolveSize(theme, sp, baseSpacingMap);
+            const resolvedSpacing =
+                sp === undefined ? 0 : resolveSize(theme, sp, baseSpacingMap);
 
             return {
                 flexDirection: ori === "horizontal" ? "row" : "column",

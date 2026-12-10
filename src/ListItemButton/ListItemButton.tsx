@@ -25,7 +25,6 @@ export const ListItemButtonRoot = styled("button")<
     boxSizing: "border-box",
     cursor: "pointer",
     transition: "all 0.3s ease",
-    gap: 4,
     ...resolveResponsiveMerge(
         theme,
         {

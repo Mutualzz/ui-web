@@ -58,7 +58,7 @@ const LinkWrapper = styled("a")<LinkProps & { hasDecorators: boolean }>(
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            gap: 4,
+            gap: theme.spacing(1),
         }),
     }),
 );

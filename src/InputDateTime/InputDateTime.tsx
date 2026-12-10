@@ -26,6 +26,7 @@ import { Popover } from "../Popover/Popover";
 import { Stack } from "../Stack/Stack";
 import { TimePicker } from "../TimePicker/TimePicker";
 import { useUiLabels, useUiLocale } from "../UiLabels/UiLabels";
+import { useTheme } from "../useTheme";
 import {
     createDisplayFormatter,
     parseDisplayValue,
@@ -63,6 +64,7 @@ const InputDateTime = forwardRef<HTMLInputElement, InputDateTimeProps>(
     ) => {
         const labels = useUiLabels();
         const uiLocale = useUiLocale();
+        const { theme } = useTheme();
         const locale = localeProp ?? uiLocale;
 
         const isControlled = valueProp !== undefined;
@@ -209,7 +211,7 @@ const InputDateTime = forwardRef<HTMLInputElement, InputDateTimeProps>(
                             align="end"
                             color="neutral"
                             elevation={5}
-                            css={{ padding: 8 }}
+                            css={{ padding: theme.spacing(2) }}
                             trigger={
                                 <IconButton
                                     ref={pickerButtonRef}

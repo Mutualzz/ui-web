@@ -420,7 +420,7 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
                                 size={size}
                                 elevation={5}
                                 css={{
-                                    padding: 8,
+                                    padding: theme.spacing(2),
                                 }}
                             >
                                 <ColorPicker

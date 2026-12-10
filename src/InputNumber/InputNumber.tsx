@@ -63,7 +63,7 @@ const SpinnerButtons = ({
             overflow="hidden"
             borderRadius={4}
             css={{
-                marginInlineStart: 4,
+                marginInlineStart: theme.spacing(1),
             }}
         >
             <button

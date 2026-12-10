@@ -32,7 +32,7 @@ const InputRootStyled = styled("div")<InputRootProps>(
 
         display: "flex",
         alignItems: "center",
-        gap: 4,
+        gap: theme.spacing(1),
 
         width: fullWidth ? "100%" : "auto",
         minWidth: 0,

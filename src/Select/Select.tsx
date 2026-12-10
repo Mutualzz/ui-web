@@ -135,7 +135,7 @@ const SelectContent = styled("div")<
             }),
         ),
         position: "fixed",
-        paddingBlock: 4,
+        paddingBlock: theme.spacing(1),
 
         ...(portalPosition?.top !== undefined && { top: portalPosition.top }),
         ...(portalPosition?.bottom !== undefined && {

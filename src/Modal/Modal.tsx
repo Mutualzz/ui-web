@@ -35,7 +35,7 @@ const ModalRoot = styled("div")<{
     ...(layout === "center" && {
         display: "grid",
         placeItems: "center",
-        paddingBlock: "2rem",
+        paddingBlock: theme.spacing(8),
         overscrollBehavior: "contain",
     }),
     ...(layout === "fullscreen" && {

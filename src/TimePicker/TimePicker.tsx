@@ -37,24 +37,24 @@ const TimePickerRoot = styled("div")<{ pickerColor: Color | ColorLike }>(
     ({ theme, pickerColor }) => ({
         ...resolvePickerAccentVariables(theme, pickerColor),
         display: "flex",
-        gap: 4,
+        gap: theme.spacing(1),
         height: pickerHeight,
         color: typographyColorVar("primary"),
         userSelect: "none",
     }),
 );
 
-const TimeColumn = styled("div")({
+const TimeColumn = styled("div")(({ theme }) => ({
     position: "relative",
     display: "flex",
     flexDirection: "column",
-    gap: 2,
+    gap: theme.spacing(0.5),
     width: 44,
     height: "100%",
     overflowY: "auto",
     scrollbarWidth: "none",
     outline: "none",
-});
+}));
 
 const TimeOption = styled("div")({
     flexShrink: 0,

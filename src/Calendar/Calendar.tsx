@@ -48,24 +48,24 @@ const CalendarRoot = styled("div")<{ calendarColor: Color | ColorLike }>(
         ...resolvePickerAccentVariables(theme, calendarColor),
         display: "flex",
         flexDirection: "column",
-        gap: 8,
+        gap: theme.spacing(2),
         width: "max-content",
         color: typographyColorVar("primary"),
         userSelect: "none",
     }),
 );
 
-const CalendarHeader = styled("div")({
+const CalendarHeader = styled("div")(({ theme }) => ({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-});
+    gap: theme.spacing(2),
+}));
 
-const CalendarGrid = styled("table")({
+const CalendarGrid = styled("table")(({ theme }) => ({
     borderCollapse: "separate",
-    borderSpacing: 2,
-});
+    borderSpacing: theme.spacing(0.5),
+}));
 
 const WeekdayCell = styled("th")({
     width: 32,

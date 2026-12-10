@@ -315,7 +315,7 @@ const ValueLabel = styled("span")<{
         fontSize,
         color: typographyColorVar("primary"),
         backgroundColor: themeColorVar("neutral"),
-        padding: "2px 6px",
+        padding: `${theme.spacing(0.5)} ${theme.spacing(1.5)}`,
         borderRadius: 4,
         whiteSpace: "nowrap",
         zIndex: 2,
