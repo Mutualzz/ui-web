@@ -528,7 +528,8 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
                                                     position="absolute"
                                                     top="-2rem"
                                                     left="50%"
-                                                    padding="0.25rem 0.5rem"
+                                                    py={1}
+                                                    px={2}
                                                     borderRadius={4}
                                                     css={{
                                                         whiteSpace: "nowrap",
