@@ -51,7 +51,7 @@ const PopoverContent = styled(Paper)<{
     textColor = "primary",
     variant = "elevation",
     elevation = 0,
-    placement = "bottom",
+    placement = "top",
     surfaceRole = "popover",
 }) => {
     const baseStyles: CSSObject = {
@@ -146,7 +146,7 @@ const Popover = forwardRef<HTMLDivElement, PopoverProps>(
         const [position, setPosition] = useState({ top: 0, left: 0 });
         const [measured, setMeasured] = useState(false);
         const [internalPlacement, setInternalPlacement] =
-            useState<PopoverPlacement>("bottom");
+            useState<PopoverPlacement>("top");
         const triggerRef = useRef<HTMLDivElement>(null);
         const contentRef = useRef<HTMLDivElement>(null);
         const popoverId = useId();

@@ -22,11 +22,11 @@ export const getBestPlacement = (
         right: viewportWidth - triggerRect.right,
         left: triggerRect.left,
     };
-    if (space.bottom >= popoverRect.height + offset) return "bottom";
     if (space.top >= popoverRect.height + offset) return "top";
+    if (space.bottom >= popoverRect.height + offset) return "bottom";
     if (space.right >= popoverRect.width + offset) return "right";
     if (space.left >= popoverRect.width + offset) return "left";
-    return "bottom"; // fallback
+    return "top";
 };
 
 const alignOnAxis = (
