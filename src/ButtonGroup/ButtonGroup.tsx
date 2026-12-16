@@ -43,7 +43,6 @@ const ButtonGroupRoot = styled("div")<{
         alignItems: "stretch",
         width: fullWidth ? "100%" : undefined,
         ...(disabled && {
-            pointerEvents: "none",
             opacity: 0.5,
             cursor: "not-allowed",
         }),

@@ -26,7 +26,6 @@ const CheckboxWrapper = styled("label")<CheckboxProps>(
         transition: "all 0.3s ease",
         ...(disabled && {
             opacity: 0.5,
-            pointerEvents: "none",
             cursor: "not-allowed",
         }),
         ...resolveResponsiveMerge(theme, { size }, ({ size: s }) =>

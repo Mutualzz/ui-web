@@ -20,7 +20,6 @@ const SwitchWrapper = styled("label")<SwitchProps>(
         userSelect: "none",
         ...(disabled && {
             opacity: 0.5,
-            pointerEvents: "none",
             cursor: "not-allowed",
         }),
         ...resolveResponsiveMerge(theme, { shape }, ({ shape: sp }) => ({

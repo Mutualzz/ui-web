@@ -44,7 +44,6 @@ const IconButtonWrapper = styled("button")<IconButtonProps>(
         padding,
         ...(disabled && {
             opacity: 0.5,
-            pointerEvents: "none",
         }),
         ...resolveResponsiveMerge(
             theme,
@@ -55,7 +54,12 @@ const IconButtonWrapper = styled("button")<IconButtonProps>(
                 return {
                     fontSize: resolvedSize,
                     borderRadius: resolveShapeValue(sp),
-                    ...resolveIconButtonContainerStyles(theme, c)[v],
+                    ...resolveIconButtonContainerStyles(
+                        theme,
+                        c,
+                        undefined,
+                        disabled,
+                    )[v],
                 };
             },
         ),
