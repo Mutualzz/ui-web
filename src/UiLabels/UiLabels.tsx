@@ -18,6 +18,19 @@ export interface UiLabels {
     minutes: string;
     dayPeriod: string;
     done: string;
+    colorSolid: string;
+    colorGradient: string;
+    colorStop: string;
+    addColorStop: string;
+    removeColorStop: string;
+    stopPosition: string;
+    gradientAngle: string;
+    pickFromScreen: string;
+    themeColors: string;
+    recentColors: string;
+    hue: string;
+    saturation: string;
+    changeColorFormat: string;
 }
 
 export const defaultUiLabels: UiLabels = {
@@ -38,6 +51,19 @@ export const defaultUiLabels: UiLabels = {
     minutes: "Minutes",
     dayPeriod: "AM/PM",
     done: "Done",
+    colorSolid: "Solid",
+    colorGradient: "Gradient",
+    colorStop: "Color Stop",
+    addColorStop: "Add Color",
+    removeColorStop: "Remove Color",
+    stopPosition: "Position",
+    gradientAngle: "Angle",
+    pickFromScreen: "Pick from Screen",
+    themeColors: "Theme",
+    recentColors: "Recent",
+    hue: "Hue",
+    saturation: "Saturation and Brightness",
+    changeColorFormat: "Change Format",
 };
 
 const UiLabelsContext = createContext<UiLabels>(defaultUiLabels);

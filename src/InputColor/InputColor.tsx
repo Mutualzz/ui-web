@@ -1,19 +1,17 @@
 import type {
     ColorLike,
-    ColorResult,
-    HsvaColor,
     Responsive,
     Size,
     SizeValue,
     Variant,
 } from "@mutualzz/ui-core";
 import {
-    constructLinearGradient,
+    colorLikeToHex,
     createColor,
     extractColors,
-    extractGradientInfo,
     formatColor,
     handleColor,
+    isValidColorInput,
     isValidGradient,
     randomColor,
     resolveResponsiveMerge,
@@ -40,7 +38,7 @@ import { useTheme } from "../useTheme";
 import {
     resolveColorPickerButtonSize,
     resolveColorPickerButtonStyles,
-    toGradientStops,
+    toFieldText,
 } from "./InputColor.helpers";
 import type { InputColorProps } from "./InputColor.types";
 
@@ -120,7 +118,6 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
             showRandom = false,
             value: colorProp,
             allowGradient = false,
-            // allowAlpha = false,
             onChange,
             onChangeResult,
             defaultValue,
@@ -141,49 +138,7 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
             defaultValue ?? randomColor("hex"),
         );
 
-        const [gradientRotation, setGradientRotation] = useState(() => {
-            const initial = colorProp ?? defaultValue;
-            if (typeof initial === "string" && isValidGradient(initial)) {
-                return extractGradientInfo(initial)?.angle ?? 90;
-            }
-            return 90;
-        });
-        const [focusedStop, setFocusedStop] = useState(0);
-
-        const currentValue = isControlled
-            ? isValidGradient(colorProp)
-                ? toGradientStops(colorProp)
-                : colorProp
-            : internalValue;
-        const [pickerColor, setPickerColor] = useState<HsvaColor | HsvaColor[]>(
-            () => {
-                try {
-                    return Array.isArray(currentValue)
-                        ? currentValue
-                        : (handleColor(currentValue).hsva ??
-                              handleColor(randomColor("hsv")).hsva);
-                } catch {
-                    // If the color is invalid, fallback to a random color
-                    return handleColor(randomColor("hsv")).hsva;
-                }
-            },
-        );
-
-        const colorForPicker =
-            isControlled &&
-            typeof colorProp === "string" &&
-            isValidGradient(colorProp)
-                ? colorProp
-                : typeof internalValue === "string" &&
-                    isValidGradient(internalValue)
-                  ? internalValue
-                  : pickerColor;
-
-        const syncGradientAngle = (value: ColorLike) => {
-            if (typeof value !== "string" || !isValidGradient(value)) return;
-            const angle = extractGradientInfo(value)?.angle;
-            if (angle != null) setGradientRotation(angle);
-        };
+        const currentValue = isControlled ? colorProp : internalValue;
 
         const {
             inputValue,
@@ -192,167 +147,47 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
             handleChange,
             validate,
             setColorDirectly,
-        } = useColorInput(
-            Array.isArray(currentValue)
-                ? handleColor(currentValue[0]).hex
-                : currentValue,
-            100,
-            "hex",
-            allowGradient,
-        );
+        } = useColorInput(toFieldText(currentValue), 100, "hex", allowGradient);
 
         useEffect(() => {
             if (!isControlled) return;
-
-            try {
-                if (
-                    typeof colorProp === "string" &&
-                    isValidGradient(colorProp)
-                ) {
-                    syncGradientAngle(colorProp);
-                }
-
-                if (Array.isArray(currentValue)) {
-                    const stop = focusedStop ?? 0;
-                    const hex = handleColor(currentValue[stop]).hex;
-
-                    setColorDirectly(hex);
-                    setPickerColor(
-                        currentValue.map((c) => handleColor(c).hsva),
-                    );
-                    return;
-                }
-
-                // currentValue can be a gradient string
-                if (isValidGradient(currentValue)) {
-                    const stops = toGradientStops(currentValue);
-                    const stop = focusedStop ?? 0;
-                    const hex = handleColor(stops[stop]).hex;
-
-                    setColorDirectly(hex);
-                    setPickerColor(stops.map((c) => handleColor(c).hsva));
-                    syncGradientAngle(currentValue);
-                    return;
-                }
-
-                const hex = handleColor(currentValue).hex;
-                setColorDirectly(hex);
-                setPickerColor(handleColor(currentValue).hsva);
-            } catch {
-                //ignore
-            }
-        }, [colorProp, isControlled, focusedStop]);
-
-        const handleNewColor = (
-            newColor: ColorResult | ColorResult[] | ColorLike,
-            stop?: number,
-        ) => {
-            if (typeof newColor === "string") {
-                try {
-                    if (isValidGradient(newColor)) {
-                        const stops = toGradientStops(newColor);
-                        const activeStop = stop ?? focusedStop ?? 0;
-                        setPickerColor(stops);
-                        setColorDirectly(
-                            handleColor(stops[activeStop] ?? stops[0]).hex,
-                        );
-                        setFocusedStop(activeStop);
-                        syncGradientAngle(newColor);
-                        if (!isControlled) setInternalValue(newColor);
-                        onChange?.(newColor);
-                        return;
-                    }
-
-                    const result = handleColor(newColor);
-                    setColorDirectly(result.hex);
-                    setPickerColor(result.hsva);
-                    if (!isControlled) setInternalValue(newColor);
-                    onChangeResult?.(result);
-                    onChange?.(newColor);
-                    return;
-                } catch {
-                    return;
-                }
-            }
-
-            if (Array.isArray(newColor)) {
-                const finalStop = stop ?? 0;
-                setColorDirectly(newColor[finalStop].hex);
-
-                setPickerColor(newColor.map((c) => c.hsva));
-
-                if (!isControlled) setInternalValue(newColor[finalStop].hex);
-
-                onChangeResult?.(newColor[finalStop]);
-                if (newColor.length > 1) {
-                    onChange?.(
-                        constructLinearGradient(
-                            gradientRotation,
-                            newColor.map((c, i, arr) => ({
-                                color: c.hex,
-                                position: (i / (arr.length - 1)) * 100,
-                            })),
-                        ),
-                    );
-                } else {
-                    onChange?.(newColor[0].hex);
-                }
+            const fieldText = toFieldText(colorProp);
+            if (colorLikeToHex(inputValue) === colorLikeToHex(fieldText))
                 return;
-            }
+            setColorDirectly(fieldText);
+        }, [colorProp, isControlled]);
 
-            setColorDirectly(newColor.hex);
-            setPickerColor(newColor.hsva);
-
-            if (!isControlled) setInternalValue(newColor.hex);
-
-            onChangeResult?.(newColor);
-            onChange?.(newColor.hex);
+        const commitValue = (next: ColorLike) => {
+            if (!isControlled) setInternalValue(next);
+            if (!isValidGradient(next)) onChangeResult?.(handleColor(next));
+            onChange?.(next);
         };
 
-        const handleOnChange = (e: ChangeEvent<HTMLInputElement>) => {
-            const newValue = e.target.value as ColorLike;
+        const handlePickerChange = (next: ColorLike) => {
+            setColorDirectly(toFieldText(next));
+            commitValue(next);
+        };
 
-            if (typeof newValue !== "string") return;
+        const handleOnChange = (event: ChangeEvent<HTMLInputElement>) => {
+            const text = event.target.value as ColorLike;
+            handleChange(text);
 
-            const color = handleColor(newValue);
-
-            handleChange(color.hex);
-
-            try {
-                setPickerColor(color.hsva);
-            } catch {
-                // Ignore invalid color input
+            const trimmed = text.trim() as ColorLike;
+            if (allowGradient && isValidGradient(trimmed)) {
+                commitValue(trimmed);
+                return;
             }
-            if (!isControlled) setInternalValue(color.hex);
-
-            onChangeResult?.(color);
-            onChange?.(newValue);
+            const hex = colorLikeToHex(trimmed);
+            if (hex && isValidColorInput(trimmed)) commitValue(hex);
         };
 
         const handleRandomColor = () => {
-            let newColor = randomColor("hex");
-            if (typeof pickerColor === "string" && isValidGradient(pickerColor))
-                newColor = randomColor("linear-gradient");
-            if (
-                allowGradient &&
-                Array.isArray(pickerColor) &&
-                pickerColor.length > 1
-            )
-                newColor = randomColor("linear-gradient");
-            setColorDirectly(newColor);
-
-            if (isValidGradient(newColor)) {
-                const stops = toGradientStops(newColor);
-                setPickerColor(stops);
-                syncGradientAngle(newColor);
-            } else {
-                const colorResult = handleColor(newColor);
-                setPickerColor(colorResult.hsva);
-                onChangeResult?.(colorResult);
-            }
-
-            if (!isControlled) setInternalValue(newColor);
-            onChange?.(newColor);
+            const next =
+                allowGradient && isValidGradient(currentValue)
+                    ? randomColor("linear-gradient")
+                    : randomColor("hex");
+            setColorDirectly(toFieldText(next));
+            commitValue(next);
         };
 
         const colorToShow = useMemo(() => {
@@ -424,13 +259,9 @@ const InputColor = forwardRef<HTMLInputElement, InputColorProps>(
                                 }}
                             >
                                 <ColorPicker
-                                    color={colorForPicker}
-                                    onChange={handleNewColor}
+                                    value={currentValue}
+                                    onChange={handlePickerChange}
                                     allowGradient={allowGradient}
-                                    rotation={gradientRotation}
-                                    onRotationChange={setGradientRotation}
-                                    currentStop={focusedStop}
-                                    onStopChange={setFocusedStop}
                                 />
                             </Popover>
                         ))}

@@ -1,659 +1,544 @@
+import { Hue, Saturation } from "@mutualzz/color-picker";
 import {
-    Alpha,
+    addRecentColors,
+    clampStopPosition,
+    colorLikeToHex,
+    configureRecentColorsStorage,
+    createGradientStops,
+    getThemeSwatches,
+    gradientStopsToCss,
     hsvaToHex,
-    hsvaToRgbaString,
-    Hue,
-    Saturation,
-} from "@mutualzz/color-picker";
-import {
-    clamp,
-    type ColorLike,
-    computeInsertedStopPosition,
-    createColor,
-    handleColor,
-    type HsvaColor,
+    hueToHex,
+    insertGradientStop,
     isValidGradient,
-    randomColor,
-    snap,
+    MAX_GRADIENT_STOPS,
+    parseHexField,
+    removeGradientStop,
+    sortGradientStops,
+    useRecentColors,
+    type ColorLike,
+    type ColorValueFormat,
+    type Hex,
+    type HsvaColor,
+    type PickerGradientStop,
 } from "@mutualzz/ui-core";
-import {
-    forwardRef,
-    type PointerEvent,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from "react";
-
-import { PiPlusBold, PiXBold } from "react-icons/pi";
-import { Slider } from "../Slider/Slider";
-import { Typography } from "../Typography/Typography";
-import { Box } from "../Box/Box";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import { PiEyedropperBold, PiPlusBold, PiXBold } from "react-icons/pi";
 import { Button } from "../Button/Button";
 import { IconButton } from "../IconButton/IconButton";
+import { Slider } from "../Slider/Slider";
 import { Stack } from "../Stack/Stack";
-import { useTheme } from "../useTheme";
-import type { ColorPickerProps, GradientStop } from "./ColorPicker.types";
+import { Tooltip } from "../Tooltip/Tooltip";
+import { useUiLabels } from "../UiLabels/UiLabels";
+import { ColorPickerFields, NumberField } from "./ColorPickerFields";
+import type { ColorPickerProps } from "./ColorPicker.types";
+import { ColorSwatchRow } from "./ColorSwatchRow";
+import { GradientStopBar } from "./GradientStopBar";
 import { Pointer } from "./Pointer";
-import { Paper } from "../Paper/Paper";
-import {
-    createPickerGradientStops,
-    enforceMinGap,
-    gradientStopsToLinearGradient,
-    newStopId,
-    sortStops,
-    sortStopsStable,
-} from "./ColorPicker.helpers";
+import { useTheme } from "../useTheme";
 
-const DRAG_THRESHOLD_PX = 3;
-const ECHO_WINDOW_MS = 500;
+export const COLOR_PICKER_WIDTH = 260;
+
+type PickerMode = "solid" | "gradient";
+
+interface EyeDropperResult {
+    sRGBHex: string;
+}
+
+interface EyeDropperInstance {
+    open: () => Promise<EyeDropperResult>;
+}
+
+type EyeDropperConstructor = new () => EyeDropperInstance;
+
+const getEyeDropper = (): EyeDropperConstructor | null =>
+    typeof window !== "undefined" && "EyeDropper" in window
+        ? (window as unknown as { EyeDropper: EyeDropperConstructor })
+              .EyeDropper
+        : null;
+
+let recentStorageConfigured = false;
+
+const ensureRecentColorsStorage = () => {
+    if (recentStorageConfigured || typeof window === "undefined") return;
+    recentStorageConfigured = true;
+    try {
+        void configureRecentColorsStorage(window.localStorage);
+    } catch {
+        return;
+    }
+};
+
+const isGradientValue = (value?: ColorLike) =>
+    typeof value === "string" && isValidGradient(value);
 
 const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
-    (
-        {
-            onChange,
-            currentStop: currentStopProp,
-            onStopChange,
-            color,
-            allowGradient,
-            allowAlpha,
-            rotation: rotationProp = 90,
-            onRotationChange,
-            css,
-            ...props
-        },
-        ref,
-    ) => {
+    ({ value, onChange, allowGradient = false, css, ...props }, ref) => {
+        const labels = useUiLabels();
         const { theme } = useTheme();
+        const recentColors = useRecentColors();
 
-        const [stops, setStops] = useState<GradientStop[]>(() => {
-            return createPickerGradientStops(color).stops;
-        });
+        const initial = useMemo(() => createGradientStops(value), []);
+        const [mode, setMode] = useState<PickerMode>(
+            allowGradient && isGradientValue(value) && initial.stops.length > 1
+                ? "gradient"
+                : "solid",
+        );
+        const [stops, setStops] = useState<PickerGradientStop[]>(() =>
+            allowGradient && isGradientValue(value)
+                ? initial.stops
+                : initial.stops.slice(0, 1),
+        );
+        const [angle, setAngle] = useState(initial.angle);
+        const [selectedId, setSelectedId] = useState(
+            () => initial.stops[0]?.id ?? "",
+        );
+        const [format, setFormat] = useState<ColorValueFormat>("hex");
 
-        const [selectedStopId, setSelectedStopId] = useState<string | null>(
-            () => {
-                const idx =
-                    typeof currentStopProp === "number" ? currentStopProp : 0;
-                return stops[idx]?.id ?? stops[0]?.id ?? null;
+        const onChangeRef = useRef(onChange);
+        onChangeRef.current = onChange;
+        const stopsRef = useRef(stops);
+        stopsRef.current = stops;
+        const modeRef = useRef(mode);
+        modeRef.current = mode;
+        const angleRef = useRef(angle);
+        angleRef.current = angle;
+        const savedGradientRef = useRef<PickerGradientStop[] | null>(null);
+        const lastEmittedRef = useRef<ColorLike | undefined>(value);
+        const changedRef = useRef(false);
+        const emitFrameRef = useRef<number | null>(null);
+
+        const selected =
+            stops.find((stop) => stop.id === selectedId) ?? stops[0];
+
+        const buildValue = (
+            nextMode: PickerMode,
+            nextStops: PickerGradientStop[],
+            nextAngle: number,
+        ): ColorLike =>
+            nextMode === "gradient" && nextStops.length > 1
+                ? gradientStopsToCss(nextAngle, nextStops)
+                : hsvaToHex(nextStops[0]);
+
+        const flushEmit = () => {
+            if (emitFrameRef.current !== null) {
+                cancelAnimationFrame(emitFrameRef.current);
+                emitFrameRef.current = null;
+            }
+            const next = buildValue(
+                modeRef.current,
+                stopsRef.current,
+                angleRef.current,
+            );
+            if (next === lastEmittedRef.current) return;
+            lastEmittedRef.current = next;
+            changedRef.current = true;
+            onChangeRef.current?.(next);
+        };
+
+        const scheduleEmit = () => {
+            if (emitFrameRef.current !== null) return;
+            emitFrameRef.current = requestAnimationFrame(() => {
+                emitFrameRef.current = null;
+                flushEmit();
+            });
+        };
+
+        const applyState = (
+            next: {
+                mode?: PickerMode;
+                stops?: PickerGradientStop[];
+                angle?: number;
+                selectedId?: string;
             },
-        );
-
-        const currentStop = useMemo(() => {
-            if (!selectedStopId) return 0;
-            const idx = stops.findIndex((s) => s.id === selectedStopId);
-            return idx === -1 ? 0 : idx;
-        }, [stops, selectedStopId]);
-
-        const [rotation, setRotation] = useState(
-            () => createPickerGradientStops(color).angle,
-        );
-        const rotationRef = useRef(rotation);
-        rotationRef.current = rotation;
-
-        const lastSyncedColor = useRef<typeof color>(color);
-        const barRef = useRef<HTMLDivElement>(null);
-
-        const [draggingId, setDraggingId] = useState<string | null>(null);
-        const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-        const activePointerId = useRef<number | null>(null);
-
-        const pointerDownRef = useRef<{
-            pointerId: number;
-            startX: number;
-            dragging: boolean;
-            stopId: string;
-        } | null>(null);
-
-        const pendingEmitFrame = useRef<number | null>(null);
-        const pendingEmit = useRef<(() => void) | null>(null);
-        const recentEmits = useRef<{ hexa: string; emittedAt: number }[]>([]);
-
-        const rememberEmit = (hexa: string) => {
-            const now = performance.now();
-            recentEmits.current = [
-                ...recentEmits.current.filter(
-                    (emit) => now - emit.emittedAt < ECHO_WINDOW_MS,
-                ),
-                { hexa, emittedAt: now },
-            ];
-        };
-
-        const isOwnEcho = (hexa: string) => {
-            const now = performance.now();
-            return recentEmits.current.some(
-                (emit) =>
-                    emit.hexa === hexa && now - emit.emittedAt < ECHO_WINDOW_MS,
-            );
-        };
-
-        const flushPendingEmit = () => {
-            if (pendingEmitFrame.current !== null) {
-                cancelAnimationFrame(pendingEmitFrame.current);
-                pendingEmitFrame.current = null;
-            }
-            const emit = pendingEmit.current;
-            pendingEmit.current = null;
-            emit?.();
-        };
-
-        const scheduleEmit = (emit: () => void) => {
-            pendingEmit.current = emit;
-            if (pendingEmitFrame.current !== null) return;
-            pendingEmitFrame.current = requestAnimationFrame(flushPendingEmit);
-        };
-
-        useEffect(() => flushPendingEmit, []);
-
-        const emitSingleOrGradient = (
-            nextStops: GradientStop[],
-            stopIndex = currentStop,
+            immediate = false,
         ) => {
-            if (allowGradient && nextStops.length > 1) {
-                onChange?.(
-                    gradientStopsToLinearGradient(
-                        rotationRef.current,
-                        nextStops,
-                    ),
-                    stopIndex,
-                );
-                return;
+            if (next.mode) {
+                modeRef.current = next.mode;
+                setMode(next.mode);
             }
-
-            const stop = nextStops[stopIndex] ?? nextStops[0];
-            if (!stop) return;
-            const result = handleColor(stop);
-            rememberEmit(result.hexa);
-            onChange?.(result, stopIndex);
+            if (next.stops) {
+                stopsRef.current = next.stops;
+                setStops(next.stops);
+            }
+            if (next.angle != null) {
+                angleRef.current = next.angle;
+                setAngle(next.angle);
+            }
+            if (next.selectedId) setSelectedId(next.selectedId);
+            if (immediate) flushEmit();
+            else scheduleEmit();
         };
 
-        const changeStopById = (id: string) => {
-            const idx = stops.findIndex((s) => s.id === id);
-            if (idx === -1) return;
-
-            setSelectedStopId(id);
-            onStopChange?.(idx);
-        };
-
-        const handlePointerDown = (e: PointerEvent, id: string) => {
-            if (!barRef.current) return;
-
-            changeStopById(id);
-
-            activePointerId.current = e.pointerId;
-            pointerDownRef.current = {
-                pointerId: e.pointerId,
-                startX: e.clientX,
-                dragging: false,
-                stopId: id,
+        useEffect(() => {
+            ensureRecentColorsStorage();
+            return () => {
+                if (emitFrameRef.current !== null) flushEmit();
+                if (!changedRef.current) return;
+                addRecentColors(
+                    modeRef.current === "gradient"
+                        ? stopsRef.current
+                        : stopsRef.current.slice(0, 1),
+                );
             };
-        };
-
-        const handlePointerMove = (e: PointerEvent) => {
-            if (!barRef.current) return;
-            if (activePointerId.current !== e.pointerId) return;
-
-            const info = pointerDownRef.current;
-            if (!info) return;
-
-            if (!info.dragging) {
-                const dx = Math.abs(e.clientX - info.startX);
-                if (dx < DRAG_THRESHOLD_PX) return;
-
-                info.dragging = true;
-                pointerDownRef.current = info;
-
-                setDraggingId(info.stopId);
-                barRef.current.setPointerCapture(e.pointerId);
-            }
-
-            const activeId = info.stopId;
-            if (!activeId) return;
-
-            const rect = barRef.current.getBoundingClientRect();
-            const rawPercent = snap(
-                clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100),
-                0.1,
-            );
-
-            setStops((prev) => {
-                const moved = prev.find((s) => s.id === activeId);
-                if (!moved) return prev;
-
-                const nextPos = enforceMinGap(prev, activeId, rawPercent);
-
-                const next = prev.map((s) =>
-                    s.id === activeId ? { ...s, position: nextPos } : s,
-                );
-
-                scheduleEmit(() => emitSingleOrGradient(next));
-                return next;
-            });
-        };
-
-        const endDrag = (e: PointerEvent) => {
-            if (!barRef.current) return;
-            if (activePointerId.current !== e.pointerId) return;
-
-            flushPendingEmit();
-
-            try {
-                barRef.current.releasePointerCapture(e.pointerId);
-            } catch {
-                // ignore
-            }
-
-            setStops((prev) => {
-                if (!draggingId) return prev;
-                const sorted = sortStopsStable(prev);
-
-                const newIndex = sorted.findIndex((s) => s.id === draggingId);
-                if (newIndex !== -1) {
-                    setSelectedStopId(draggingId);
-                    onStopChange?.(newIndex);
-                }
-
-                emitSingleOrGradient(sorted);
-                return sorted;
-            });
-
-            activePointerId.current = null;
-            pointerDownRef.current = null;
-            setDraggingId(null);
-        };
+        }, []);
 
         useEffect(() => {
-            if (lastSyncedColor.current === color) return;
+            if (value === lastEmittedRef.current) return;
+            lastEmittedRef.current = value;
+            if (value == null) return;
 
-            const currentStopColor = stops[currentStop];
-            const isSingleColor =
-                !!color &&
-                !Array.isArray(color) &&
-                !(typeof color === "string" && isValidGradient(color));
-            const incomingHexa = isSingleColor ? handleColor(color).hexa : null;
-            const isSameSingleColor =
-                incomingHexa !== null &&
-                !!currentStopColor &&
-                (incomingHexa === handleColor(currentStopColor).hexa ||
-                    isOwnEcho(incomingHexa));
+            const gradient = allowGradient && isGradientValue(value);
+            if (
+                !gradient &&
+                modeRef.current === "solid" &&
+                colorLikeToHex(value) === hsvaToHex(stopsRef.current[0])
+            )
+                return;
 
-            if (isSameSingleColor) {
-                lastSyncedColor.current = color;
+            const parsed = createGradientStops(
+                value,
+                stopsRef.current.map((stop) => stop.id),
+            );
+            const nextStops = gradient
+                ? parsed.stops
+                : parsed.stops.slice(0, 1);
+            const nextMode: PickerMode =
+                gradient && nextStops.length > 1 ? "gradient" : "solid";
+
+            modeRef.current = nextMode;
+            stopsRef.current = nextStops;
+            angleRef.current = parsed.angle;
+            setMode(nextMode);
+            setStops(nextStops);
+            setAngle(parsed.angle);
+            setSelectedId((current) =>
+                nextStops.some((stop) => stop.id === current)
+                    ? current
+                    : (nextStops[0]?.id ?? ""),
+            );
+        }, [value, allowGradient]);
+
+        const updateSelectedColor = (hsva: HsvaColor, immediate = false) => {
+            const target = selected?.id;
+            applyState(
+                {
+                    stops: stopsRef.current.map((stop) =>
+                        stop.id === target
+                            ? {
+                                  ...stop,
+                                  h: hsva.h,
+                                  s: hsva.s,
+                                  v: hsva.v,
+                                  alpha: 1,
+                              }
+                            : stop,
+                    ),
+                },
+                immediate,
+            );
+        };
+
+        const pickHex = (hex: Hex | string) => {
+            const parsed = parseHexField(hex);
+            if (parsed) updateSelectedColor(parsed, true);
+        };
+
+        const switchMode = (nextMode: PickerMode) => {
+            if (nextMode === mode) return;
+
+            if (nextMode === "solid") {
+                savedGradientRef.current = stopsRef.current;
+                const keep = selected ?? stopsRef.current[0];
+                applyState(
+                    {
+                        mode: "solid",
+                        stops: [{ ...keep, position: 0 }],
+                        selectedId: keep.id,
+                    },
+                    true,
+                );
                 return;
             }
 
-            const parsed = createPickerGradientStops(
-                color,
-                stops.map((stop) => stop.id),
-            );
-
-            if (typeof color === "string" && isValidGradient(color)) {
-                setRotation(parsed.angle);
-            }
-
-            if (allowGradient && stops.length > 1) {
-                lastSyncedColor.current = color;
+            const current = stopsRef.current[0];
+            const saved = savedGradientRef.current;
+            if (saved && saved.length > 1) {
+                const restored = saved.map((stop) =>
+                    stop.id === current.id
+                        ? { ...stop, ...current, position: stop.position }
+                        : stop,
+                );
+                applyState(
+                    {
+                        mode: "gradient",
+                        stops: restored,
+                        selectedId: current.id,
+                    },
+                    true,
+                );
                 return;
             }
 
-            setStops(() => {
-                const sorted = sortStops(parsed.stops);
-
-                setSelectedStopId((prevId) => {
-                    if (prevId && sorted.some((s) => s.id === prevId)) {
-                        return prevId;
-                    }
-                    return sorted[0]?.id ?? null;
-                });
-
-                return sorted;
-            });
-
-            lastSyncedColor.current = color;
-        }, [color, allowGradient, stops.length]);
-
-        useEffect(() => {
-            setRotation(rotationProp);
-            rotationRef.current = rotationProp;
-        }, [rotationProp]);
-
-        const handleRotationChange = (
-            _: any,
-            newRotation: number | number[],
-        ) => {
-            if (Array.isArray(newRotation)) return;
-            setRotation(newRotation);
-            rotationRef.current = newRotation;
-            onRotationChange?.(newRotation);
-            if (allowGradient && stops.length > 1) {
-                onChange?.(
-                    gradientStopsToLinearGradient(newRotation, stops),
-                    currentStop,
-                );
-            }
-        };
-
-        const hsva = useMemo(
-            () =>
-                stops[currentStop] ||
-                stops[stops.length - 1] ||
-                handleColor(randomColor("hsv")).hsv,
-            [stops, currentStop],
-        );
-
-        const handleChange = (value: HsvaColor) => {
-            setStops((prev) => {
-                const next = [...prev];
-                next[currentStop] = { ...next[currentStop], ...value };
-                scheduleEmit(() => emitSingleOrGradient(next));
-                return next;
-            });
+            const inserted = insertGradientStop(
+                [{ ...current, position: 0 }],
+                current.id,
+            );
+            if (!inserted) return;
+            applyState(
+                {
+                    mode: "gradient",
+                    stops: inserted.stops,
+                    selectedId: inserted.addedId,
+                },
+                true,
+            );
         };
 
         const addStop = () => {
-            if (stops.length === 5) return;
-            const base = hsva;
-
-            const addedId = newStopId();
-
-            setStops((prev) => {
-                const nextRaw: GradientStop[] = [
-                    ...prev,
-                    {
-                        ...base,
-                        id: addedId,
-                        h: (base.h + 40) % 360,
-                        position: computeInsertedStopPosition(
-                            prev,
-                            selectedStopId ?? prev[currentStop]?.id ?? "",
-                        ),
-                    },
-                ];
-
-                const nextPosition = enforceMinGap(
-                    nextRaw,
-                    addedId,
-                    nextRaw[nextRaw.length - 1]?.position ?? 100,
-                );
-
-                const next = nextRaw.map((stop) =>
-                    stop.id === addedId
-                        ? { ...stop, position: nextPosition }
-                        : stop,
-                );
-
-                const sorted = sortStops(next);
-                const newIndex = sorted.findIndex((s) => s.id === addedId);
-
-                setSelectedStopId(addedId);
-                onStopChange?.(newIndex === -1 ? sorted.length - 1 : newIndex);
-                emitSingleOrGradient(
-                    sorted,
-                    newIndex === -1 ? sorted.length - 1 : newIndex,
-                );
-
-                return sorted;
-            });
+            const inserted = insertGradientStop(
+                stopsRef.current,
+                selected?.id ?? "",
+            );
+            if (!inserted) return;
+            applyState(
+                { stops: inserted.stops, selectedId: inserted.addedId },
+                true,
+            );
         };
 
         const removeStop = () => {
-            if (stops.length <= 1) return;
-
-            setStops((prev) => {
-                const next = prev.filter((_, i) => i !== currentStop);
-                const sorted = sortStops(next);
-
-                emitSingleOrGradient(
-                    sorted,
-                    Math.min(currentStop, sorted.length - 1),
+            if (!selected) return;
+            const removed = removeGradientStop(stopsRef.current, selected.id);
+            if (!removed) return;
+            if (removed.stops.length === 1) {
+                savedGradientRef.current = null;
+                applyState(
+                    {
+                        mode: "solid",
+                        stops: [{ ...removed.stops[0], position: 0 }],
+                        selectedId: removed.selectedId,
+                    },
+                    true,
                 );
+                return;
+            }
+            applyState(
+                { stops: removed.stops, selectedId: removed.selectedId },
+                true,
+            );
+        };
 
-                return sorted;
+        const moveStop = (id: string, position: number) => {
+            const current = stopsRef.current;
+            const nextPosition = clampStopPosition(current, id, position);
+            applyState({
+                stops: current.map((stop) =>
+                    stop.id === id ? { ...stop, position: nextPosition } : stop,
+                ),
             });
         };
 
-        const previewColor =
-            stops.length > 1
-                ? gradientStopsToLinearGradient(rotation, stops)
-                : hsvaToHex(hsva);
+        const finishMove = () => {
+            applyState({ stops: sortGradientStops(stopsRef.current) }, true);
+        };
 
-        const orderedStops = sortStops(stops);
-        const edgeColors =
-            orderedStops.length > 1
-                ? `linear-gradient(90deg, ${handleColor(orderedStops[0]).hex} 50%, ${handleColor(orderedStops[orderedStops.length - 1]).hex} 50%)`
-                : previewColor;
+        const EyeDropper = getEyeDropper();
+        const pickFromScreen = async () => {
+            if (!EyeDropper) return;
+            try {
+                const result = await new EyeDropper().open();
+                pickHex(result.sRGBHex);
+            } catch {
+                return;
+            }
+        };
 
-        const getBorderColor = (stop: HsvaColor) =>
-            createColor(handleColor(stop).hex).isLight()
-                ? theme.colors.common.black
-                : theme.colors.common.white;
+        const themeSwatches = useMemo(() => getThemeSwatches(theme), [theme]);
+
+        if (!selected) return null;
+
+        const selectedHex = hsvaToHex(selected);
+        const isGradient = mode === "gradient" && stops.length > 1;
 
         return (
             <Stack
-                direction="column"
                 ref={ref}
-                css={css}
-                width={200}
-                position="relative"
-                spacing={2}
+                direction="column"
+                spacing={1.5}
+                css={{ width: COLOR_PICKER_WIDTH, ...css }}
                 {...props}
             >
                 {allowGradient && (
-                    <Box
-                        width="100%"
-                        height="2rem"
-                        borderRadius={10}
-                        mt={stops.length > 1 ? 7 : 0}
-                        onPointerMove={handlePointerMove}
-                        onPointerUp={endDrag}
-                        onPointerCancel={endDrag}
-                        css={{
-                            background: edgeColors,
-                            position: "relative",
-                            touchAction: "none",
-                        }}
-                    >
-                        <Box
-                            ref={barRef}
-                            css={{
-                                background: previewColor,
-                                position: "absolute",
-                                top: 0,
-                                bottom: 0,
-                                left: 12,
-                                right: 12,
-                            }}
-                        >
-                            {stops.length > 1 &&
-                                stops.map((stop, i) => {
-                                    const { position, ...hsvaOnly } = stop;
-                                    return (
-                                        <Box
-                                            key={stop.id}
-                                            width={24}
-                                            tabIndex={0}
-                                            role="button"
-                                            css={{
-                                                position: "absolute",
-                                                left: `${stop.position}%`,
-                                                top: "50%",
-                                                transform:
-                                                    "translate(-50%, -50%)",
-                                                background: hsvaToHex(hsvaOnly),
-                                                cursor:
-                                                    draggingId === stop.id
-                                                        ? "grabbing"
-                                                        : "grab",
-                                                zIndex:
-                                                    currentStop === i ? 2 : 1,
-                                                ...(currentStop === i && {
-                                                    "&::after": {
-                                                        content: '""',
-                                                        position: "absolute",
-                                                        display: "block",
-                                                        bottom: -5,
-                                                        left: "50%",
-                                                        transform:
-                                                            "translateX(-50%)",
-                                                        width: 0,
-                                                        height: 0,
-                                                        borderLeft:
-                                                            "4px solid transparent",
-                                                        borderRight:
-                                                            "4px solid transparent",
-                                                        borderTop: `4px solid ${getBorderColor(hsvaOnly)}`,
-                                                        pointerEvents: "none",
-                                                        zIndex: 1,
-                                                    },
-                                                }),
-                                            }}
-                                            borderRadius={5}
-                                            border={`1px solid ${getBorderColor(hsvaOnly)}`}
-                                            height={24}
-                                            onPointerDown={(e) =>
-                                                handlePointerDown(e, stop.id)
-                                            }
-                                            onDragStart={(e) =>
-                                                e.preventDefault()
-                                            }
-                                            onMouseEnter={() =>
-                                                setHoveredIndex(i)
-                                            }
-                                            onMouseLeave={() =>
-                                                setHoveredIndex(null)
-                                            }
-                                        >
-                                            {(hoveredIndex === i ||
-                                                currentStop === i) && (
-                                                <Paper
-                                                    position="absolute"
-                                                    top="-2rem"
-                                                    left="50%"
-                                                    py={1}
-                                                    px={2}
-                                                    borderRadius={4}
-                                                    css={{
-                                                        whiteSpace: "nowrap",
-                                                        pointerEvents: "none",
-                                                        transform:
-                                                            "translateX(-50%)",
-                                                    }}
-                                                >
-                                                    <Typography level="body-sm">
-                                                        {Math.round(
-                                                            stop.position,
-                                                        )}
-                                                        %
-                                                    </Typography>
-                                                </Paper>
-                                            )}
-                                        </Box>
-                                    );
-                                })}
-                        </Box>
-                    </Box>
+                    <Stack direction="row" spacing={0.75}>
+                        {(["solid", "gradient"] as const).map((option) => (
+                            <Button
+                                key={option}
+                                size="sm"
+                                expand
+                                variant={mode === option ? "solid" : "soft"}
+                                color={mode === option ? "primary" : "neutral"}
+                                aria-pressed={mode === option}
+                                onClick={() => switchMode(option)}
+                            >
+                                {option === "solid"
+                                    ? labels.colorSolid
+                                    : labels.colorGradient}
+                            </Button>
+                        ))}
+                    </Stack>
                 )}
-                <Saturation
-                    hsva={hsva}
-                    radius="8px"
-                    pointer={({ left, top }) => (
-                        <Pointer css={{ left, top }} color={hsvaToHex(hsva)} />
-                    )}
-                    onChange={(newColor) =>
-                        handleChange({ ...hsva, ...newColor })
-                    }
-                />
-                <Stack
-                    alignItems="center"
-                    justifyContent="center"
-                    position="relative"
-                    direction="row"
-                    spacing={2.5}
-                >
-                    <Hue
-                        hue={hsva.h}
-                        height={24}
-                        css={{
-                            flex: 1,
-                        }}
-                        radius="8px"
-                        onChange={(newHue) =>
-                            handleChange({ ...hsva, ...newHue })
-                        }
-                        pointer={({ left }) => (
-                            <Pointer
-                                css={{
-                                    left,
-                                    transform: "translate(-16px, -3px)",
-                                }}
-                                color={
-                                    `hsl(${hsva.h || 0}deg 100% 50%)` as ColorLike
-                                }
+
+                {isGradient && (
+                    <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="column" css={{ flex: 1 }}>
+                            <GradientStopBar
+                                stops={stops}
+                                selectedId={selected.id}
+                                stopLabel={labels.colorStop}
+                                onSelect={setSelectedId}
+                                onMove={moveStop}
+                                onMoveEnd={finishMove}
                             />
-                        )}
-                    />
-                </Stack>
-                {allowGradient && (
-                    <Stack direction="row" alignItems="center" spacing={1.5}>
-                        <Button
-                            color="primary"
-                            variant="soft"
-                            size="sm"
-                            expand
-                            disabled={stops.length === 5}
-                            onClick={() => addStop()}
-                            startDecorator={<PiPlusBold />}
-                        >
-                            Add Color
-                        </Button>
-                        {stops.length > 1 && (
+                        </Stack>
+                        <Tooltip content={labels.addColorStop}>
+                            <IconButton
+                                size="sm"
+                                variant="soft"
+                                color="primary"
+                                aria-label={labels.addColorStop}
+                                disabled={stops.length >= MAX_GRADIENT_STOPS}
+                                onClick={addStop}
+                            >
+                                <PiPlusBold />
+                            </IconButton>
+                        </Tooltip>
+                        <Tooltip content={labels.removeColorStop}>
                             <IconButton
                                 size="sm"
                                 variant="soft"
                                 color="danger"
-                                aria-label="Remove color"
-                                onClick={() => removeStop()}
+                                aria-label={labels.removeColorStop}
+                                onClick={removeStop}
                             >
                                 <PiXBold />
                             </IconButton>
-                        )}
+                        </Tooltip>
                     </Stack>
                 )}
-                {allowAlpha && (
-                    <Alpha
-                        hsva={hsva}
-                        height={24}
-                        radius="8px"
+
+                <Saturation
+                    hsva={selected}
+                    radius="8px"
+                    aria-label={labels.saturation}
+                    style={{ aspectRatio: "4 / 3" }}
+                    pointer={({ left, top }) => (
+                        <Pointer left={left} top={top} color={selectedHex} />
+                    )}
+                    onChange={(next) => updateSelectedColor(next)}
+                    onPointerUp={flushEmit}
+                />
+
+                <Stack direction="row" spacing={1} alignItems="center">
+                    {EyeDropper && (
+                        <Tooltip content={labels.pickFromScreen}>
+                            <IconButton
+                                size="sm"
+                                variant="soft"
+                                color="neutral"
+                                aria-label={labels.pickFromScreen}
+                                onClick={pickFromScreen}
+                            >
+                                <PiEyedropperBold />
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                    <Hue
+                        hue={selected.h}
+                        height={14}
+                        radius="7px"
+                        aria-label={labels.hue}
+                        css={{ flex: 1 }}
                         pointer={({ left }) => (
                             <Pointer
-                                css={{
-                                    left,
-                                    transform: "translate(-16px, -5px)",
-                                }}
-                                color={hsvaToRgbaString(hsva)}
+                                left={left}
+                                top="50%"
+                                color={hueToHex(selected.h)}
                             />
                         )}
-                        onChange={(newAlpha) =>
-                            handleChange({ ...hsva, ...newAlpha })
+                        onChange={({ h }) =>
+                            updateSelectedColor({ ...selected, h })
                         }
+                        onPointerUp={flushEmit}
                     />
-                )}
-                {allowGradient && stops.length > 1 && (
-                    <Stack direction="column" spacing={2} width="100%" mt={2}>
-                        <Typography level="body-sm" textColor="secondary">
-                            Rotation: {rotation}°
-                        </Typography>
+                </Stack>
+
+                <ColorPickerFields
+                    hsva={selected}
+                    format={format}
+                    formatLabel={labels.changeColorFormat}
+                    onFormatChange={setFormat}
+                    onChange={(next) => updateSelectedColor(next, true)}
+                />
+
+                {isGradient && (
+                    <Stack direction="column" spacing={1}>
+                        <Stack direction="row" spacing={1}>
+                            <NumberField
+                                value={selected.position}
+                                max={100}
+                                label={labels.stopPosition}
+                                ariaLabel={labels.stopPosition}
+                                onCommit={(next) => {
+                                    moveStop(selected.id, next);
+                                    finishMove();
+                                }}
+                            />
+                            <NumberField
+                                value={angle}
+                                max={360}
+                                label={labels.gradientAngle}
+                                ariaLabel={labels.gradientAngle}
+                                onCommit={(next) =>
+                                    applyState({ angle: next % 360 }, true)
+                                }
+                            />
+                        </Stack>
                         <Slider
                             min={0}
                             max={360}
                             step={1}
-                            value={rotation}
-                            onChange={handleRotationChange}
+                            value={angle}
+                            aria-label={labels.gradientAngle}
+                            onChange={(_, next) => {
+                                if (Array.isArray(next)) return;
+                                applyState({ angle: next });
+                            }}
                         />
                     </Stack>
                 )}
+
+                <ColorSwatchRow
+                    label={labels.themeColors}
+                    colors={themeSwatches.map((swatch) => ({
+                        key: swatch.key,
+                        hex: swatch.hex,
+                    }))}
+                    selectedHex={selectedHex}
+                    onPick={pickHex}
+                />
+
+                <ColorSwatchRow
+                    label={labels.recentColors}
+                    colors={recentColors.map((hex) => ({ key: hex, hex }))}
+                    selectedHex={selectedHex}
+                    onPick={pickHex}
+                />
             </Stack>
         );
     },
 );
+
+ColorPicker.displayName = "ColorPicker";
 
 export { ColorPicker };

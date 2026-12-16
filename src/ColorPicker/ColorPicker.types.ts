@@ -1,24 +1,26 @@
 import type { CSSObject } from "@emotion/react";
-import type { ColorLike, ColorResult, HsvaColor } from "@mutualzz/ui-core";
+import type { ColorLike } from "@mutualzz/ui-core";
 import type { HTMLAttributes } from "react";
-
-export type GradientStop = HsvaColor & { position: number; id: string };
 
 export interface ColorPickerProps extends Omit<
     HTMLAttributes<HTMLDivElement>,
     "onChange" | "color"
 > {
-    color?: ColorLike | HsvaColor | (ColorLike | HsvaColor)[];
+    /**
+     * A solid color or a CSS linear gradient.
+     */
+    value?: ColorLike;
 
-    onChange?: (color: ColorResult | ColorResult[] | ColorLike, stop?: number) => void;
-    currentStop?: number;
-    onStopChange?: (stop: number) => void;
+    /**
+     * Called with a hex color, or a CSS linear gradient in gradient mode.
+     */
+    onChange?: (value: ColorLike) => void;
 
-    rotation?: number;
-    onRotationChange?: (rotation: number) => void;
-
+    /**
+     * Shows the Solid | Gradient switch.
+     * @default false
+     */
     allowGradient?: boolean;
-    allowAlpha?: boolean;
 
     css?: CSSObject;
 }
