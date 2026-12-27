@@ -66,6 +66,8 @@ export type * from "./InputPassword/InputPassword.types";
 export * from "./InputRoot/InputRoot";
 export type * from "./InputRoot/InputRoot.types";
 
+export * from "./Chart/Chart";
+export type * from "./Chart/Chart.types";
 export * from "./LinearProgress/LinearProgress";
 export type * from "./LinearProgress/LinearProgress.types";
 

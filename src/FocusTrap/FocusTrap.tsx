@@ -22,16 +22,36 @@ export const FocusTrap = ({
 }) => {
     const rootRef = useRef<HTMLDivElement>(null);
 
+    const restoreFocusRef = useRef(!disableRestoreFocus);
+
+    useEffect(() => {
+        restoreFocusRef.current = !disableRestoreFocus;
+    }, [disableRestoreFocus]);
+
     useEffect(() => {
         if (!active) return;
+
+        const previouslyFocused = document.activeElement;
+
+        return () => {
+            if (
+                restoreFocusRef.current &&
+                previouslyFocused instanceof HTMLElement &&
+                previouslyFocused.isConnected
+            ) {
+                previouslyFocused.focus({ preventScroll: true });
+            }
+        };
+    }, [active]);
+
+    useEffect(() => {
+        if (!active || disableEnforceFocus) return;
 
         const node = rootRef.current;
         if (!node) return;
 
-        const previouslyFocused = document.activeElement;
-
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (disableEnforceFocus || event.key !== "Tab") return;
+            if (event.key !== "Tab") return;
 
             const focusableElements = Array.from(
                 node.querySelectorAll<HTMLElement>(focusableSelector),
@@ -66,16 +86,8 @@ export const FocusTrap = ({
 
         node.addEventListener("keydown", handleKeyDown);
 
-        return () => {
-            node.removeEventListener("keydown", handleKeyDown);
-            if (
-                !disableRestoreFocus &&
-                previouslyFocused instanceof HTMLElement
-            ) {
-                previouslyFocused.focus();
-            }
-        };
-    }, [active, disableEnforceFocus, disableRestoreFocus]);
+        return () => node.removeEventListener("keydown", handleKeyDown);
+    }, [active, disableEnforceFocus]);
 
     return (
         <div ref={rootRef} tabIndex={-1}>

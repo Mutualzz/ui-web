@@ -25,6 +25,7 @@ import {
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { PiEyedropperBold, PiPlusBold, PiXBold } from "react-icons/pi";
 import { Button } from "../Button/Button";
+import { useLatestRef } from "../hooks/useLatestRef";
 import { IconButton } from "../IconButton/IconButton";
 import { Slider } from "../Slider/Slider";
 import { Stack } from "../Stack/Stack";
@@ -95,14 +96,10 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
         );
         const [format, setFormat] = useState<ColorValueFormat>("hex");
 
-        const onChangeRef = useRef(onChange);
-        onChangeRef.current = onChange;
+        const onChangeRef = useLatestRef(onChange);
         const stopsRef = useRef(stops);
-        stopsRef.current = stops;
         const modeRef = useRef(mode);
-        modeRef.current = mode;
         const angleRef = useRef(angle);
-        angleRef.current = angle;
         const savedGradientRef = useRef<PickerGradientStop[] | null>(null);
         const lastEmittedRef = useRef<ColorLike | undefined>(value);
         const changedRef = useRef(false);

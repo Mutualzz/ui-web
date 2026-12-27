@@ -6,10 +6,11 @@ import type { BoxProps } from "../Box/Box.types";
  * It is used to create a flexible layout for arranging child elements.
  * The `inline` prop determines whether the Stack is displayed as an inline-flex or flex container
  */
-const Stack = styled("div")<BoxProps>(({ theme, inline }) => ({
-    ...resolveResponsiveMerge(theme, { inline }, ({ inline: i }) => ({
-        display: i ? "inline-flex" : "flex",
-    })),
+const Stack = styled("div")<BoxProps>(({ theme, inline, display }) => ({
+    ...(display == null &&
+        resolveResponsiveMerge(theme, { inline }, ({ inline: isInline }) => ({
+            display: isInline ? "inline-flex" : "flex",
+        }))),
 }));
 
 Stack.displayName = "Stack";

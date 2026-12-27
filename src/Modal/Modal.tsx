@@ -176,12 +176,13 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         useEffect(() => {
             const modalNode = modalRef.current;
             if (!open || disableAutoFocus || !modalNode) return;
-            if (!modalNode.contains(document.activeElement)) modalNode.focus();
+            if (!modalNode.contains(document.activeElement))
+                modalNode.focus({ preventScroll: true });
         }, [open, disableAutoFocus]);
 
         useEffect(() => {
             if (open && !disableAutoFocus) {
-                modalRef.current?.focus();
+                modalRef.current?.focus({ preventScroll: true });
             }
         }, [open, disableAutoFocus]);
 

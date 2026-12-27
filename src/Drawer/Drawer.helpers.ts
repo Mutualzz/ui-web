@@ -184,7 +184,7 @@ export const useSwipeableDrawer = ({
             if (shouldClose) onClose();
             touchStart.current = null;
         },
-        [resolvedAnchor, swipeable, open, onClose],
+        [resolvedAnchor, resolvedThreshold, swipeable, open, onClose],
     );
 
     // For swipe-to-open (when closed)
@@ -217,7 +217,7 @@ export const useSwipeableDrawer = ({
             if (shouldOpen) onOpen();
             touchStart.current = null;
         },
-        [resolvedAnchor, swipeable, open, onOpen],
+        [resolvedAnchor, resolvedThreshold, swipeable, open, onOpen],
     );
 
     return {

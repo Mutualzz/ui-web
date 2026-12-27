@@ -108,18 +108,10 @@ const InputPassword = forwardRef<HTMLInputElement, InputPasswordProps>(
         }, [visible]);
 
         const togglePassword = useCallback(() => {
-            if (isControlled) {
-                // If controlled, notify parent only
-                onTogglePassword?.(!visible);
-            } else {
-                // If uncontrolled, update internal state and notify parent
-                setVisibleInternal((prev) => {
-                    const newVisible = !prev;
-                    onTogglePassword?.(newVisible);
-                    return newVisible;
-                });
-            }
-        }, [isControlled, visible]);
+            const nextVisible = !visible;
+            if (!isControlled) setVisibleInternal(nextVisible);
+            onTogglePassword?.(nextVisible);
+        }, [isControlled, visible, onTogglePassword]);
 
         const showToggleIcon =
             iconVisible && !(endDecorator && !showPasswordIcon);

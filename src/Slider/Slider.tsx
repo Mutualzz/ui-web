@@ -485,7 +485,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                     sorted[0],
                 );
             },
-            [marks],
+            [marks, min, max],
         );
 
         const updateValue = useCallback(
