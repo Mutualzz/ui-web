@@ -50,7 +50,10 @@ export type * from "./Input/Input.types";
 export * from "./InputColor/InputColor";
 export type * from "./InputColor/InputColor.types";
 
+export * from "./ColorPicker/ColorPicker";
+export type * from "./ColorPicker/ColorPicker.types";
 export * from "./InputDateTime/InputDateTime";
+export * from "./InputDateTime/InputDateTime.helpers";
 export type * from "./InputDateTime/InputDateTime.types";
 
 export * from "./InputDefault/InputDefault";
