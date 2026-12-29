@@ -8,6 +8,8 @@ import {
 import { forwardRef, useContext } from "react";
 import { ButtonGroupContext } from "../ButtonGroup/ButtonGroup.context";
 import { CircularProgress } from "../CircularProgress/CircularProgress";
+import { useTheme } from "../useTheme";
+import { resolveSpinnerSize } from "../utils/spinnerSize";
 import {
     resolveIconButtonContainerStyles,
     resolveIconButtonTextStyles,
@@ -140,6 +142,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         },
         ref,
     ) => {
+        const { theme } = useTheme();
         const group = useContext(ButtonGroupContext);
 
         const variant = propVariant ?? group?.variant ?? "solid";
@@ -174,7 +177,11 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
                                         : "soft"
                                 }
                                 color={color}
-                                size="sm"
+                                size={resolveSpinnerSize(
+                                    theme,
+                                    size,
+                                    baseSizeMap,
+                                )}
                             />
                         )}
                     </SpinnerOverlay>

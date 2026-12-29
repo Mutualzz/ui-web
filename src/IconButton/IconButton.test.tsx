@@ -34,6 +34,22 @@ describe("IconButton", () => {
         expect(propWarnings).toEqual([]);
     });
 
+    it.each([
+        ["sm", 16],
+        ["md", 20],
+        ["lg", 24],
+    ] as const)("keeps the %s spinner as big as the icon", (size, pixels) => {
+        renderWithTheme(
+            <IconButton aria-label="Close" loading size={size}>
+                <svg />
+            </IconButton>,
+        );
+        expect(screen.getByRole("progressbar")).toHaveStyle({
+            width: `${pixels}px`,
+            height: `${pixels}px`,
+        });
+    });
+
     it("is busy and disabled while loading", async () => {
         const user = userEvent.setup({
             pointerEventsCheck: PointerEventsCheckLevel.Never,

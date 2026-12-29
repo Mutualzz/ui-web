@@ -15,6 +15,7 @@ import { ButtonGroupContext } from "../ButtonGroup/ButtonGroup.context";
 import { CircularProgress } from "../CircularProgress/CircularProgress";
 import { DecoratorWrapper } from "../DecoratorWrapper/DecoratorWrapper";
 import { useTheme } from "../useTheme";
+import { resolveSpinnerSize } from "../utils/spinnerSize";
 import {
     resolveButtonContainerSize,
     resolveButtonContainerStyles,
@@ -224,6 +225,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                   )
                 : resolveTextColorAlias(color, theme);
         const size = propSize ?? group?.size ?? "md";
+        const spinnerSize = resolveSpinnerSize(theme, size, baseSizeMap);
         const verticalAlign =
             propVerticalAlign ?? group?.verticalAlign ?? "center";
         const horizontalAlign =
@@ -302,7 +304,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                                         : "soft"
                                 }
                                 color={spinnerColor}
-                                size="sm"
+                                size={spinnerSize}
                             />
                         )}
                     </SpinnerOverlay>

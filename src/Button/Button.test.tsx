@@ -43,6 +43,22 @@ describe("Button", () => {
         expect(handleClick).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ["sm", 12],
+        ["md", 14],
+        ["lg", 16],
+    ] as const)("keeps the %s spinner as big as the text", (size, pixels) => {
+        renderWithTheme(
+            <Button loading size={size}>
+                Save
+            </Button>,
+        );
+        expect(screen.getByRole("progressbar")).toHaveStyle({
+            width: `${pixels}px`,
+            height: `${pixels}px`,
+        });
+    });
+
     it("is clickable when not loading", async () => {
         const user = userEvent.setup();
         const handleClick = jest.fn();
